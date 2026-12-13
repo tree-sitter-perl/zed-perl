@@ -74,8 +74,12 @@
  (regexp_content)
 ] @string.regex
 
-(match_regexp_modifiers) @string.regex.modifiers
-(highlight_regexp_modifiers) @string.regex.modifiers
+[
+  (match_regexp_modifiers)
+  (substitution_regexp_modifiers)
+  (quoted_regexp_modifiers)
+  (transliteration_modifiers)
+] @string.regex.modifiers
 
 (autoquoted_bareword) @string.special
 
