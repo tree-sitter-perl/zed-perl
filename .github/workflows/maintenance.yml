@@ -1,0 +1,68 @@
+name: Maintenance
+
+# Daily: a new tree-sitter-perl release gets a PR here moving the pinned
+# grammar, so following the grammar does not depend on someone remembering.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  grammar:
+    name: Follow tree-sitter-perl releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The PR is pushed and opened with COMMITTER_TOKEN, not GITHUB_TOKEN:
+          # a PR GITHUB_TOKEN opens starts no workflows, so CI would not check
+          # the queries against the new grammar.
+          token: ${{ secrets.COMMITTER_TOKEN }}
+
+      - name: Open a PR for a newer grammar
+        env:
+          GH_TOKEN: ${{ secrets.COMMITTER_TOKEN }}
+          UPSTREAM: https://github.com/tree-sitter-perl/tree-sitter-perl
+        run: |
+          # Tags sit on master, where src/parser.c is not committed. Zed builds
+          # the grammar from the rev it is given, so the rev must be the
+          # `release` branch commit generated from the tag, which the release
+          # flow names `deploy: <tag commit>`.
+          TAG=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | sed 's|.*refs/tags/||' |
+                grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          TAG_SHA=$(git ls-remote "$UPSTREAM" "refs/tags/$TAG" | cut -f1)
+          git fetch -q --depth 200 "$UPSTREAM" release
+          REV=$(git log FETCH_HEAD --format='%H %s' | awk -v s="deploy: $TAG_SHA" '$0 ~ s"$" { print $1; exit }')
+          if [ -z "$REV" ]; then
+            echo "::warning::No release-branch commit for $TAG ($TAG_SHA) in the last 200; not bumping."
+            exit 0
+          fi
+
+          CURRENT=$(python3 -c 'import tomllib; print(tomllib.load(open("extension.toml","rb"))["grammars"]["perl"]["rev"])')
+          if [ "$CURRENT" = "$REV" ]; then
+            echo "Grammar already at $TAG ($REV)."
+            exit 0
+          fi
+
+          BRANCH="grammar/perl-$TAG"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "$BRANCH already exists; its PR is open or was closed on purpose."
+            exit 0
+          fi
+
+          sed -i "/^\[grammars\.perl\]/,/^rev/ s/^rev = .*/rev = \"$REV\"/" extension.toml
+          git diff --quiet && { echo "::error::Could not rewrite [grammars.perl] rev."; exit 1; }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -c "$BRANCH"
+          git commit -q -am "chore: grammar to tree-sitter-perl $TAG"
+          git push -q origin "$BRANCH"
+          gh pr create --base master --head "$BRANCH" --assignee rabbiveesh \
+            --title "Grammar to tree-sitter-perl $TAG" \
+            --body "Moves \`[grammars.perl] rev\` from \`$CURRENT\` to \`$REV\`, the \`release\` branch commit generated from [$TAG]($UPSTREAM/releases/tag/$TAG).
+
+          CI compiles every query against the new grammar. This PR does not bump the extension's \`version\`, so merging it releases nothing; bump the version when you want it shipped."
