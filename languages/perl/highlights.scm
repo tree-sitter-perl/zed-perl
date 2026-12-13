@@ -27,6 +27,7 @@
 (yadayada) @exception
 
 (phaser_statement phase: _ @keyword.phaser)
+(class_phaser_statement phase: _ @keyword.phaser)
 
 (_ operator: _ @operator)
 "\\" @operator
@@ -73,6 +74,13 @@
  (regexp_content)
 ] @string.regex
 
+[
+  (match_regexp_modifiers)
+  (substitution_regexp_modifiers)
+  (quoted_regexp_modifiers)
+  (transliteration_modifiers)
+] @string.regex.modifiers
+
 (autoquoted_bareword) @string.special
 
 (use_statement (package) @type)
@@ -112,6 +120,8 @@
   (#match? @variable.special "^((ENV|ARGV|INC|ARGVOUT|SIG|STDIN|STDOUT|STDERR)|[_ab]|\\W|\\d+|\\^.*)$")
 )
 
+(filehandle) @variable.scalar
+
 (scalar) @variable.scalar
 (scalar_deref_expression [ "$" "*"] @variable.scalar)
 [(array) (arraylen)] @variable.array
@@ -145,7 +155,7 @@
     "{" @punctuation.special
     "}" @punctuation.special))
 
-; (boolean) @boolean
+(boolean) @boolean
 
 (
  (method) @constructor
