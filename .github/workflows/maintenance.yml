@@ -1,9 +1,7 @@
 name: Maintenance
 
-# Two daily checks, so neither depends on someone remembering:
-# - a new tree-sitter-perl release gets a PR here moving the pinned grammar;
-# - COMMITTER_TOKEN gets an issue two weeks before it expires (or once it is
-#   rejected), since the registry PR in release.yml cannot open without it.
+# Daily: a new tree-sitter-perl release gets a PR here moving the pinned
+# grammar, so following the grammar does not depend on someone remembering.
 on:
   schedule:
     - cron: "17 5 * * *"
@@ -11,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   grammar:
@@ -69,42 +66,3 @@ jobs:
             --body "Moves \`[grammars.perl] rev\` from \`$CURRENT\` to \`$REV\`, the \`release\` branch commit generated from [$TAG]($UPSTREAM/releases/tag/$TAG).
 
           CI compiles every query against the new grammar. This PR does not bump the extension's \`version\`, so merging it releases nothing; bump the version when you want it shipped."
-
-  token:
-    name: COMMITTER_TOKEN expiry
-    runs-on: ubuntu-latest
-    steps:
-      - name: Warn before COMMITTER_TOKEN expires
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMITTER_TOKEN: ${{ secrets.COMMITTER_TOKEN }}
-        run: |
-          problem=""
-          if [ -z "$COMMITTER_TOKEN" ]; then
-            problem="is not set"
-          else
-            headers=$(curl -sS -o /dev/null -D - -H "Authorization: token $COMMITTER_TOKEN" https://api.github.com/user)
-            code=$(echo "$headers" | head -1 | awk '{print $2}')
-            expires=$(echo "$headers" | tr -d '\r' | sed -n 's/^github-authentication-token-expiration: //Ip')
-            if [ "$code" != 200 ]; then
-              problem="is rejected by GitHub (HTTP $code)"
-            elif [ -n "$expires" ]; then
-              days=$(( ( $(date -d "$expires" +%s) - $(date +%s) ) / 86400 ))
-              echo "COMMITTER_TOKEN expires $expires ($days days)."
-              if [ "$days" -le 14 ]; then problem="expires $expires"; fi
-            else
-              echo "COMMITTER_TOKEN has no expiry."
-            fi
-          fi
-          [ -z "$problem" ] && exit 0
-
-          title="COMMITTER_TOKEN needs renewing"
-          if [ -n "$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
-            echo "Issue already open: $problem"
-            exit 0
-          fi
-          gh issue create -R "$GITHUB_REPOSITORY" --assignee rabbiveesh --title "$title" --body "COMMITTER_TOKEN $problem. Without it, release.yml cannot open the zed-industries/extensions PR and maintenance.yml cannot open grammar PRs.
-
-          Make a new classic token with \`public_repo\` and \`workflow\`: https://github.com/settings/tokens/new?scopes=public_repo,workflow&description=zed-perl-release
-
-          Then: \`gh secret set COMMITTER_TOKEN -R $GITHUB_REPOSITORY\`, and close this issue."

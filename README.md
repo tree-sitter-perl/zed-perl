@@ -91,10 +91,9 @@ moves the `perl` submodule to the tag. Zed's maintainers merge that PR, and the
 release reaches users when they do. A merge that leaves `version` alone
 releases nothing.
 
-The `Maintenance` workflow runs daily. It opens a PR here when tree-sitter-perl
-releases a new grammar, and an issue two weeks before the `COMMITTER_TOKEN`
-secret (a classic token with `public_repo` and `workflow`, used for both PRs)
-expires.
+The `Maintenance` workflow runs daily and opens a PR here when tree-sitter-perl
+releases a new grammar. Both workflows use the `COMMITTER_TOKEN` secret, a
+classic token with `public_repo` and `workflow`.
 
 To check the queries against the pinned grammars locally: `script/check-queries`
 (needs the `tree-sitter` CLI).

@@ -84,7 +84,7 @@ jobs:
       # Syncs rabbiveesh/extensions with upstream, branches `perl-v<version>`
       # there, and opens the PR. COMMITTER_TOKEN is a classic PAT with
       # `public_repo` and `workflow` (the fork's sync touches upstream's
-      # workflow files). `maintenance.yml` warns before it expires.
+      # workflow files).
       - uses: huacnlee/zed-extension-action@82920ff0876879f65ffbcfa3403589114a8919c6  # main, 2026-03-17
         with:
           extension-name: perl
