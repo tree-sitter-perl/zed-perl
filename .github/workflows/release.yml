@@ -1,0 +1,94 @@
+name: Release
+
+# Bumping `version` in extension.toml and merging it to master releases it:
+# this run tags the merge commit, makes a GitHub release, and opens the PR on
+# zed-industries/extensions that moves the `perl` submodule to the tag and
+# sets its version. Zed's maintainers merge that PR; the release reaches
+# users when they do. Every other push to master stops at `decide`.
+#
+# A version is released once: a push stops if its tag exists (we already ran)
+# or if the registry already lists it (released by hand, like v0.4.0). To
+# retry a run that tagged but failed to open the registry PR, run this
+# workflow by hand with `retry_tag`.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      retry_tag:
+        description: Existing tag to open the registry PR for again (e.g. v0.5.0)
+        required: true
+
+permissions:
+  contents: write   # create the tag and the GitHub release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Decide the release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.decide.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY_TAG: ${{ inputs.retry_tag }}
+        run: |
+          if [ -n "$RETRY_TAG" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RETRY_TAG" >/dev/null ||
+              { echo "::error::No tag $RETRY_TAG to retry."; exit 1; }
+            echo "tag=$RETRY_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          read -r ID VERSION < <(python3 -c '
+          import tomllib
+          m = tomllib.load(open("extension.toml", "rb"))
+          print(m["id"], m["version"])')
+          TAG="v$VERSION"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists; nothing to release."
+            exit 0
+          fi
+          LISTED=$(curl -fsSL https://raw.githubusercontent.com/zed-industries/extensions/main/extensions.toml |
+            python3 -c "import sys, tomllib; print(tomllib.load(sys.stdin.buffer).get('$ID', {}).get('version', ''))")
+          if [ "$LISTED" = "$VERSION" ]; then
+            echo "zed-industries/extensions already lists $ID $VERSION; nothing to release."
+            exit 0
+          fi
+
+          # A lightweight tag: the registry action reads the tag ref's object
+          # as the submodule commit, which an annotated tag would get wrong.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+                 -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null; then
+            echo "Could not create $TAG (already created elsewhere?); not releasing from this run."
+            exit 0
+          fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$TAG"
+          echo "Released $TAG at $GITHUB_SHA (registry lists ${LISTED:-nothing})."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  registry:
+    name: Open the zed-industries/extensions PR
+    needs: decide
+    if: needs.decide.outputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      # Syncs rabbiveesh/extensions with upstream, branches `perl-v<version>`
+      # there, and opens the PR. COMMITTER_TOKEN is a classic PAT with
+      # `public_repo` and `workflow` (the fork's sync touches upstream's
+      # workflow files). `maintenance.yml` warns before it expires.
+      - uses: huacnlee/zed-extension-action@82920ff0876879f65ffbcfa3403589114a8919c6  # main, 2026-03-17
+        with:
+          extension-name: perl
+          push-to: rabbiveesh/extensions
+          tag: ${{ needs.decide.outputs.tag }}
+        env:
+          COMMITTER_TOKEN: ${{ secrets.COMMITTER_TOKEN }}

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Compile every query in languages/<lang>/ against the grammar extension.toml
+# pins for that language, at that exact rev. A query naming a node or field
+# the grammar lacks fails here instead of silently losing highlights in Zed.
+#
+# Usage: script/check-queries [extension.toml]
+# Needs `tree-sitter` (CLI) and a C compiler on PATH.
+set -euo pipefail
+
+manifest=${1:-extension.toml}
+root=$(cd -- "$(dirname -- "$manifest")" && pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export TREE_SITTER_LIBDIR="$work/lib"
+
+# name<TAB>repository<TAB>rev for each [grammars.*] table.
+grammars=$(python3 - "$manifest" <<'PY'
+import sys, tomllib
+with open(sys.argv[1], "rb") as f:
+    m = tomllib.load(f)
+for name, g in m.get("grammars", {}).items():
+    print(f"{name}\t{g['repository']}\t{g['rev']}")
+PY
+)
+
+echo 'x' > "$work/sample"
+status=0
+while IFS=$'\t' read -r name repo rev; do
+  dir="$work/grammar-$name"
+  git init -q "$dir"
+  git -C "$dir" fetch -q --depth 1 "$repo" "$rev"
+  git -C "$dir" checkout -q FETCH_HEAD
+
+  for lang in "$root"/languages/*/; do
+    grep -qE "^grammar *= *\"$name\"" "$lang/config.toml" || continue
+    for query in "$lang"*.scm; do
+      if tree-sitter query -q -p "$dir" "$query" "$work/sample" >/dev/null 2>"$work/err"; then
+        echo "ok    $name ${query#"$root"/}"
+      else
+        echo "FAIL  $name ${query#"$root"/}"
+        sed 's/^/      /' "$work/err" | grep -v -i 'parser directories\|init-config\|configuration file\|language grammars' || true
+        status=1
+      fi
+    done
+  done
+done <<< "$grammars"
+exit $status

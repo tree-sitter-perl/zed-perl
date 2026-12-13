@@ -81,3 +81,20 @@ In Zed's vim mode, the extension provides these tree-sitter text objects:
 | function | `af` | `if` | named/anonymous `sub`s and `method`s |
 | class | `ac` | `ic` | block-form `package` and `class` declarations |
 | comment | `gc` | — | comments (adjacent line comments group together) |
+
+## Releasing
+
+Bump `version` in `extension.toml` and merge it to `master`. The `Release`
+workflow tags the merge commit, makes a GitHub release, and opens the PR on
+[zed-industries/extensions](https://github.com/zed-industries/extensions) that
+moves the `perl` submodule to the tag. Zed's maintainers merge that PR, and the
+release reaches users when they do. A merge that leaves `version` alone
+releases nothing.
+
+The `Maintenance` workflow runs daily. It opens a PR here when tree-sitter-perl
+releases a new grammar, and an issue two weeks before the `COMMITTER_TOKEN`
+secret (a classic token with `public_repo` and `workflow`, used for both PRs)
+expires.
+
+To check the queries against the pinned grammars locally: `script/check-queries`
+(needs the `tree-sitter` CLI).
