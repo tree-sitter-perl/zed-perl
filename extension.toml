@@ -9,7 +9,7 @@ languages = ["languages/perl", "languages/pod"]
 
 [grammars.perl]
 repository = "https://github.com/tree-sitter-perl/tree-sitter-perl"
-rev = "ff962dfbf7f68c5fdf050e9224f295689e5e72a2"
+rev = "4324d1a3cd07a9e234484a26bdf977061830b62c"
 
 [grammars.pod]
 repository = "https://github.com/tree-sitter-perl/tree-sitter-pod"
