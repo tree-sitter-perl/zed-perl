@@ -15,16 +15,15 @@ rev = "ff962dfbf7f68c5fdf050e9224f295689e5e72a2"
 repository = "https://github.com/tree-sitter-perl/tree-sitter-pod"
 rev = "cd1931314beafeebc957964c65802961e283411e"
 
-[language_servers.perlnavigator-server]
-name = "Perl Navigator"
-language = "Perl"
-
-# Opt-in alternative to Perl Navigator. Stays dormant unless you either have
-# `perl-lsp` on your PATH (e.g. `cargo install perl-lsp`) or enable the managed
-# download with `"lsp": { "perl-lsp": { "settings": { "download": true } } }`.
-# Select it via `"languages": { "Perl": { "language_servers":
-# ["perl-lsp", "!perlnavigator-server", "..."] } }`.
+# perl-lsp is the default: a `perl-lsp` on PATH wins, else the extension
+# downloads the latest release (turn that off with
+# `"lsp": { "perl-lsp": { "settings": { "download": false } } }`).
 [language_servers.perl-lsp]
 name = "Perl LSP"
 language = "Perl"
 
+# Opt-in: stays dormant unless `perlnavigator` is on your PATH or you enable the
+# npm install with `"lsp": { "perlnavigator-server": { "settings": { "download": true } } }`.
+[language_servers.perlnavigator-server]
+name = "Perl Navigator"
+language = "Perl"
