@@ -7,7 +7,8 @@ const SERVER_PATH: &str = "node_modules/.bin/perlnavigator";
 const PACKAGE_NAME: &str = "perlnavigator-server";
 
 const PERL_LSP_SERVER_ID: &str = "perl-lsp";
-const PERL_LSP_REPO: &str = "tree-sitter-perl/perl-tree-sitter-lsp";
+const PERLNAVIGATOR_SERVER_ID: &str = "perlnavigator-server";
+const PERL_LSP_REPO: &str = "tree-sitter-perl/perl-lsp";
 
 struct PerlExtension {
     did_find_server: bool,
@@ -76,6 +77,20 @@ impl PerlExtension {
             });
         }
 
+        // otherwise only install it from npm if the user opted in
+        if !download_setting(PERLNAVIGATOR_SERVER_ID, worktree).unwrap_or(false) {
+            return Err(concat!(
+                "Perl Navigator is opt-in: perl-lsp is this extension's default Perl server, ",
+                "so you can ignore this if you didn't ask for Perl Navigator.\n",
+                "To use Perl Navigator, either install it so `perlnavigator` is on your PATH, ",
+                "or let the extension install it from npm by adding to your settings:\n",
+                "  \"lsp\": { \"perlnavigator-server\": { \"settings\": { \"download\": true } } }\n",
+                "To hide this message, disable it for Perl in your settings:\n",
+                "  \"languages\": { \"Perl\": { \"language_servers\": [\"!perlnavigator-server\", \"...\"] } }",
+            )
+            .to_string());
+        }
+
         let server_path = self.server_script_path(language_server_id)?;
 
         Ok(zed::Command {
@@ -92,9 +107,8 @@ impl PerlExtension {
         })
     }
 
-    /// Resolve the `perl-lsp` binary. This server is opt-in: it stays dormant
-    /// (returns an error) unless the user has either installed `perl-lsp` on
-    /// their PATH or enabled the managed download via the `download` setting.
+    /// Resolve the `perl-lsp` binary: a `perl-lsp` on PATH wins, else the
+    /// extension downloads the latest release unless `download` is `false`.
     fn perl_lsp_command(
         &mut self,
         language_server_id: &LanguageServerId,
@@ -118,22 +132,12 @@ impl PerlExtension {
             return Ok(path);
         }
 
-        // 2. otherwise only fetch a prebuilt binary if the user opted in
-        let download_opt_in = LspSettings::for_worktree(PERL_LSP_SERVER_ID, worktree)
-            .ok()
-            .and_then(|settings| settings.settings)
-            .and_then(|value| value.get("download").and_then(|d| d.as_bool()))
-            .unwrap_or(false);
-
-        if !download_opt_in {
+        // 2. otherwise fetch a prebuilt binary, unless the user turned that off
+        if !download_setting(PERL_LSP_SERVER_ID, worktree).unwrap_or(true) {
             return Err(concat!(
-                "perl-lsp is opt-in: it will not be downloaded or started unless you opt in, ",
-                "so you can ignore this if you didn't ask for it.\n",
-                "To use perl-lsp, either install it with `cargo install perl-lsp` so it's on your PATH, ",
-                "or let the extension fetch a prebuilt binary by adding to your settings:\n",
-                "  \"lsp\": { \"perl-lsp\": { \"settings\": { \"download\": true } } }\n",
-                "To hide this message, disable perl-lsp for Perl in your settings:\n",
-                "  \"languages\": { \"Perl\": { \"language_servers\": [\"!perl-lsp\", \"...\"] } }",
+                "perl-lsp is not on your PATH and its download is turned off ",
+                "(\"lsp\": { \"perl-lsp\": { \"settings\": { \"download\": false } } }).\n",
+                "Install it with `cargo install perl-lsp`, or remove that setting.",
             )
             .to_string());
         }
@@ -220,6 +224,14 @@ impl PerlExtension {
         self.perl_lsp_path = Some(binary_path.clone());
         Ok(binary_path)
     }
+}
+
+/// The `download` key of a server's `lsp.<id>.settings`, if the user set it.
+fn download_setting(server_id: &str, worktree: &zed::Worktree) -> Option<bool> {
+    LspSettings::for_worktree(server_id, worktree)
+        .ok()
+        .and_then(|settings| settings.settings)
+        .and_then(|value| value.get("download").and_then(|d| d.as_bool()))
 }
 
 impl zed::Extension for PerlExtension {
