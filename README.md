@@ -10,63 +10,49 @@ Currently, this is a work in progress.
 
 The grammar is set up with our [tree-sitter parser](https://github.com/tree-sitter-perl/tree-sitter-perl); queries are constantly being improved.
 
-## Using Perl Navigator
+## Language servers
 
-Until the next release of perlnavigator, the way you can use it is by installing either
-from `npm` or from github releases, and having it available on your `$PATH` for zed to
-find.
-
-If you would like to pass settings in, you can base yourself off the following snippet.
-See perlnavigator for configuration options.
+[`perl-lsp`](https://github.com/tree-sitter-perl/perl-lsp) is the default
+language server, built on the same tree-sitter grammar. If `perl-lsp` is on
+your `$PATH` (`cargo install perl-lsp`), the extension uses it; otherwise it
+downloads the latest prebuilt release (Linux x86_64/aarch64, macOS Intel/Apple
+Silicon, Windows x86_64). To keep the extension from downloading it:
 ```json
 {
-  ...
+  "lsp": {
+    "perl-lsp": {
+      "settings": { "download": false }
+    }
+  }
+}
+```
+
+### Using Perl Navigator
+
+[Perl Navigator](https://github.com/bscan/PerlNavigator) is opt-in. It starts
+when `perlnavigator` is on your `$PATH`, or when you let the extension install
+it from npm:
+```json
+{
   "lsp": {
     "perlnavigator-server": {
       "settings": {
+        "download": true,
         "perlnavigator": {
-          "includePaths": [
-            "local/lib/perl5",
-            "lib"
-          ]
+          "includePaths": ["local/lib/perl5", "lib"]
         }
       }
     }
   }
 }
 ```
-
-## Using perl-lsp
-
-[`perl-lsp`](https://github.com/tree-sitter-perl/perl-tree-sitter-lsp) is an
-opt-in alternative language server built on this grammar. It stays dormant
-unless you opt in, so existing Perl Navigator users are unaffected.
-
-First, make the binary available in one of two ways:
-
-- **Install it yourself** so it's on your `$PATH` (recommended):
-  ```sh
-  cargo install perl-lsp
-  ```
-- **Let the extension download a prebuilt binary** by enabling the `download`
-  setting (binaries are published for Linux x86_64/aarch64, macOS Intel/Apple
-  Silicon, and Windows x86_64):
-  ```json
-  {
-    "lsp": {
-      "perl-lsp": {
-        "settings": { "download": true }
-      }
-    }
-  }
-  ```
-
-Then select it over Perl Navigator for the Perl language:
+See Perl Navigator for its configuration options. To use it instead of
+perl-lsp:
 ```json
 {
   "languages": {
     "Perl": {
-      "language_servers": ["perl-lsp", "!perlnavigator-server", "..."]
+      "language_servers": ["perlnavigator-server", "!perl-lsp", "..."]
     }
   }
 }
