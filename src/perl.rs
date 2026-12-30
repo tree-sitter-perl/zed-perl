@@ -85,7 +85,7 @@ impl PerlExtension {
                 "To use Perl Navigator, either install it so `perlnavigator` is on your PATH, ",
                 "or let the extension install it from npm by adding to your settings:\n",
                 "  \"lsp\": { \"perlnavigator-server\": { \"settings\": { \"download\": true } } }\n",
-                "To hide this message, disable it for Perl in your settings:\n",
+                "To hide this message, update to Zed 1.24 or later, or disable it for Perl in your settings:\n",
                 "  \"languages\": { \"Perl\": { \"language_servers\": [\"!perlnavigator-server\", \"...\"] } }",
             )
             .to_string());

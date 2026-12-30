@@ -1,7 +1,7 @@
 id = 'perl'
 name = 'Perl'
 description = "Perl support"
-version = '0.6.0'
+version = '0.6.1'
 schema_version = 1
 authors = ["Veesh <rabbiveesh@gmail.com>"]
 repository = "https://github.com/tree-sitter-perl/zed-perl"
@@ -22,8 +22,10 @@ rev = "cd1931314beafeebc957964c65802961e283411e"
 name = "Perl LSP"
 language = "Perl"
 
-# Opt-in: stays dormant unless `perlnavigator` is on your PATH or you enable the
-# npm install with `"lsp": { "perlnavigator-server": { "settings": { "download": true } } }`.
+# Opt-in: Zed 1.24+ starts it only when the user names it in `language_servers`.
+# Older versions ignore `opt_in_languages` and always ask for it, so src/perl.rs
+# still refuses unless `perlnavigator` is on PATH or `download` is true.
 [language_servers.perlnavigator-server]
 name = "Perl Navigator"
-language = "Perl"
+languages = ["Perl"]
+opt_in_languages = ["Perl"]

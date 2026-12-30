@@ -29,11 +29,17 @@ Silicon, Windows x86_64). To keep the extension from downloading it:
 
 ### Using Perl Navigator
 
-[Perl Navigator](https://github.com/bscan/PerlNavigator) is opt-in. It starts
-when `perlnavigator` is on your `$PATH`, or when you let the extension install
-it from npm:
+[Perl Navigator](https://github.com/bscan/PerlNavigator) is opt-in. To use
+it instead of perl-lsp, name it in `language_servers`, and either put
+`perlnavigator` on your `$PATH` or let the extension install it from npm with
+`"download": true`:
 ```json
 {
+  "languages": {
+    "Perl": {
+      "language_servers": ["perlnavigator-server", "!perl-lsp", "..."]
+    }
+  },
   "lsp": {
     "perlnavigator-server": {
       "settings": {
@@ -46,13 +52,17 @@ it from npm:
   }
 }
 ```
-See Perl Navigator for its configuration options. To use it instead of
-perl-lsp:
+To run both servers, leave out `"!perl-lsp"`. See Perl Navigator for its
+configuration options.
+
+Zed versions before 1.24 don't know about opt-in servers. They start Perl
+Navigator whenever `perlnavigator` is on your `$PATH`, and otherwise show a
+"Failed to run perlnavigator-server" notice. To turn it off there:
 ```json
 {
   "languages": {
     "Perl": {
-      "language_servers": ["perlnavigator-server", "!perl-lsp", "..."]
+      "language_servers": ["!perlnavigator-server", "..."]
     }
   }
 }
